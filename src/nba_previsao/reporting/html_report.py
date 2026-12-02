@@ -338,6 +338,40 @@ tbody tr:hover { background: #f8fafc; }
 }
 .guide-box ul { margin: 8px 0 0; padding-left: 18px; }
 .guide-box li { margin-bottom: 5px; }
+.legend-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  margin: 12px 0 18px;
+}
+.legend-card {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 0.86rem;
+  color: #334155;
+}
+.legend-card strong {
+  display: block;
+  color: var(--text);
+  margin-bottom: 4px;
+  font-size: 0.9rem;
+}
+.legend-jump {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 0.84rem;
+  color: #dbeafe;
+  text-decoration: none;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  padding: 4px 11px;
+  border-radius: 999px;
+}
+.legend-jump:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+html { scroll-behavior: smooth; }
 """
 
 
@@ -381,6 +415,7 @@ def render_round_html(round_preds: RoundPredictions) -> str:
         f'  <p class="hero-sub">Gerado em {_esc(generated_at)} &bull; Modelo ativo: '
         f"<strong>{_esc(meta.model_name)} ({_esc(meta.model_version)})</strong> &bull; "
         f"Base treinada até {_esc(meta.last_training_game_date.strftime('%d/%m/%Y'))}</p>",
+        '  <a class="legend-jump" href="#legenda">📖 Dúvida em algum termo ou sigla? Ir para a Legenda</a>',
         "</div>",
         '<div class="kpi-grid">',
         f'  <div class="kpi-card"><div class="kpi-label">Jogos na Rodada</div><div class="kpi-value">{len(round_preds.items)}</div><div class="kpi-note">Temporada Regular</div></div>',
@@ -505,19 +540,51 @@ def render_round_html(round_preds: RoundPredictions) -> str:
         )
     parts.append("</div>")
 
-    # 3. Guia didatico
+    # 3. Guia didatico e Legenda completa dos fatores, siglas e Injury Report
     parts.extend(
         [
-            '<div class="guide-box">',
-            "  <strong>📘 Guia Rápido de Leitura</strong>",
-            "  <ul>",
-            "    <li><strong>Confiança Alta (&ge; 68%):</strong> favoritismo claro nas variáveis de força, eficiência, fadiga e elenco.</li>",
-            "    <li><strong>Confiança Moderada (58% – 67,9%):</strong> vantagem consistente, mas ainda com espaço relevante para surpresa.</li>",
-            "    <li><strong>Confiança Baixa (50% – 57,9%):</strong> jogo equilibrado (próximo de moeda); atenção redobrada antes de assumir favoritismo.</li>",
-            "    <li><strong>Consenso das Famílias:</strong> mostra quantas das 3 famílias distintas (<code>LogReg</code>, <code>RandomForest</code> e <code>SVM_RBF</code>) apontam o mesmo vencedor.</li>",
-            "    <li><strong>Lesões (v2):</strong> aplica Valor Esperado sobre o Injury Report (<code>Out=0%</code>, <code>Doubtful=20%</code>, <code>Questionable/Day-To-Day=50%</code>, <code>Probable=85%</code>). Quanto mais perto do jogo você rodar <code>atualizar</code> + <code>prever</code>, mais exatas ficam as escalações!</li>",
-            "    <li><strong>Estabilidade da Sequência (v2.2):</strong> contabiliza vitórias apertadas (<code>&le; 5</code> pontos) nos últimos 5 e 10 jogos para capturar regressão à média em sequências frágeis diretamente no cálculo da probabilidade.</li>",
-            "  </ul>",
+            '<div class="section" id="legenda">',
+            "  <h2>3. 📖 Legenda dos Fatores, Siglas e Injury Report</h2>",
+            "  <p style='color:var(--muted);font-size:0.88rem;margin-top:0'>"
+            "Use este dicionário rápido sempre que quiser lembrar como o modelo chegou à probabilidade de cada partida:</p>",
+            '  <div class="guide-box" style="margin-bottom:16px">',
+            "    <strong>🧭 Como ler as setas e barras</strong>",
+            "    <ul>",
+            "      <li><strong>⬆️ Barra azul (favorece Casa):</strong> esse fator empurrou a probabilidade para o time <strong>mandante</strong>.</li>",
+            "      <li><strong>⬇️ Barra laranja (favorece Visitante):</strong> esse fator empurrou a probabilidade para o time <strong>visitante</strong>.</li>",
+            "      <li><strong>Dica de ouro:</strong> fatores históricos (como <em>Elo</em> e <em>Net Rating</em>) refletem jogos passados; quando um craque se machuca, o bloco de <em>Elenco e Desfalques</em> corrige essa foto no dia do jogo.</li>",
+            "    </ul>",
+            "  </div>",
+            "  <h3>Os 8 Blocos de Fatores do Modelo</h3>",
+            '  <div class="legend-grid">',
+            '    <div class="legend-card"><strong>🏥 Elenco, Jogadores e Desfalques (v2)</strong>Mede a força dos 8 melhores jogadores disponíveis usando o <strong>Game Score (GmSc)</strong> de John Hollinger (resumo da produção completa por jogo). <em>Impacto ausente (%)</em> mostra quanto da rotação habitual está fora/em dúvida; <em>*(astro #1 fora/dúvida)*</em> avisa que o principal jogador não está 100%.</div>',
+            '    <div class="legend-card"><strong>⚖️ Rating Elo (Força Relativa)</strong>Nota dinâmica de força acumulada (média da liga = <code>1500</code>). Sobe ao vencer times fortes e ganha bônus por margem de pontos. A <em>Prob. Elo Casa</em> já soma <strong>+70 pontos de vantagem de mando (HCA)</strong> ao mandante.</div>',
+            '    <div class="legend-card"><strong>📈 Eficiência / Net Rating</strong>Saldo de pontos por <strong>100 posses de bola</strong> (ataque menos defesa, eliminando efeito de ritmo). Calculado com média exponencial (<code>EWMA</code>) de <strong>15 jogos</strong> (forma consolidada) e <strong>5 jogos</strong> (fase imediata).</div>',
+            '    <div class="legend-card"><strong>🏀 Four Factors (Dean Oliver)</strong>Os 4 pilares do basquete em 15j (em pontos percentuais, Casa − Vis): <strong>eFG%</strong> (aproveitamento ajustado para bolas de 3), <strong>TOV%</strong> (erros/turnovers), <strong>ORB%</strong> (rebotes ofensivos) e <strong>FTr</strong> (idas ao lance livre).</div>',
+            '    <div class="legend-card"><strong>😴 Fadiga e Calendário</strong>Dias de descanso desde o último jogo (<code>1d</code> = jogou ontem). <strong>B2B</strong> (<em>back-to-back</em>) = jogos em noites seguidas; <strong>3-em-4 noites</strong> = 3 jogos em 4 dias; <strong>road trip</strong> = sequência de jogos seguidos fora de casa.</div>',
+            '    <div class="legend-card"><strong>🏟️ Campanha na Temporada e Mando</strong>Aproveitamento geral (%) na temporada atual somado ao desempenho específico jogando <strong>em casa</strong> (para o mandante) vs. <strong>fora</strong> (para o visitante) nos últimos 10 jogos naquele mando.</div>',
+            '    <div class="legend-card"><strong>⚠️ Estabilidade da Sequência (v2.2)</strong>Conta quantas vitórias apertadas (diferença <code>&le; 5</code> pontos) cada time teve nos últimos 5 e 10 jogos. Muitas vitórias no detalhe indicam sorte/<em>clutch luck</em> e acionam <strong>regressão à média</strong> na probabilidade.</div>',
+            '    <div class="legend-card"><strong>⚔️ Confronto Direto (H2H)</strong>Histórico recente entre exatamente essas duas equipes (até os últimos 5 encontros): taxa de vitórias do mandante e saldo médio de pontos nos duelos diretos.</div>',
+            "  </div>",
+            "  <h3>🏥 Como o Injury Report (ESPN) entra na conta</h3>",
+            "  <p style='color:var(--muted);font-size:0.87rem;margin:4px 0 10px'>Em vez de adivinhar no chute, o modelo aplica <strong>Valor Esperado</strong> multiplicando a força (Game Score) de cada atleta pela sua probabilidade de entrar em quadra:</p>",
+            '  <div style="margin-bottom:16px">'
+            '    <span class="inj-pill inj-clean">Elenco completo / Available = 100%</span> '
+            '    <span class="inj-pill inj-dtd">Probable = 85% (provável)</span> '
+            '    <span class="inj-pill inj-dtd">Day-To-Day / Questionable = 50% (reavaliado até a hora do jogo)</span> '
+            '    <span class="inj-pill inj-doubt">Doubtful = 20% (improvável)</span> '
+            '    <span class="inj-pill inj-out">Out / Suspended = 0% (vetado)</span>'
+            "  </div>",
+            '  <div class="guide-box">',
+            "    <strong>📘 Níveis de Confiança e Consenso do Ensemble</strong>",
+            "    <ul>",
+            "      <li><strong>Confiança Alta (&ge; 68%):</strong> favoritismo claro nas variáveis de força, eficiência, fadiga e elenco.</li>",
+            "      <li><strong>Confiança Moderada (58% – 67,9%):</strong> vantagem consistente, mas ainda com espaço relevante para surpresa.</li>",
+            "      <li><strong>Confiança Baixa (50% – 57,9%):</strong> jogo equilibrado (próximo de moeda); atenção redobrada antes de assumir favoritismo.</li>",
+            "      <li><strong>Consenso das Famílias:</strong> mostra quantas das 3 arquiteturas matemáticas distintas (<code>LogReg</code>, <code>RandomForest</code> e <code>SVM_RBF</code>) concordam no mesmo vencedor (<code>Unânime 3/3</code> vs. <code>Maioria 2/3</code>).</li>",
+            "      <li><strong>Atualização antes da rodada:</strong> jogadores listados como <code>Day-To-Day</code> ou <code>Questionable</code> costumam ser confirmados perto do início da partida — rodar <code>nba-previsao atualizar</code> + <code>nba-previsao prever --abrir</code> atualiza tudo automaticamente!</li>",
+            "    </ul>",
+            "  </div>",
             "</div>",
         ]
     )

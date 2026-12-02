@@ -124,6 +124,9 @@ def test_end_to_end_predict_explain_and_markdown_report(tmp_path) -> None:
     assert "Boston Celtics" in html_content
     assert "Los Angeles Lakers" in html_content
     assert "Voto por Família" in html_content
+    assert "Legenda dos Fatores, Siglas e Injury Report" in html_content
+    assert "Day-To-Day / Questionable = 50%" in html_content
+    assert "Estabilidade da Sequência (v2.2)" in html_content
 
     md_path = save_round_markdown(round_preds, cfg=cfg)
     assert md_path.exists()

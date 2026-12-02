@@ -1,0 +1,28 @@
+# Ambiente Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Dados locais e artefatos gerados
+data/raw/
+data/processed/
+data/features/
+models/
+
+# Relatorios diarios (mantenha apenas se quiser versionar)
+relatorios/*.md
+relatorios/*.html
+
+# Anotacoes pessoais locais
+atualizar_modelo_nba.txt
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

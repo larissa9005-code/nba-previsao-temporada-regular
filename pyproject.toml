@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=69.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nba-previsao"
+version = "2.1.0"
+description = "Sistema modular em Python (SDD) para previsao probabilistica calibrada de jogos da NBA com Elo, Four Factors, fadiga, Game Score e Injury Report."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Larissa Prado" }]
+requires-python = ">=3.11"
+keywords = ["nba", "machine-learning", "sports-analytics", "probability-calibration", "shap", "elo"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "License :: OSI Approved :: MIT License",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "pandas>=2.2",
+    "pyarrow>=17.0",
+    "numpy>=1.26",
+    "scipy>=1.13",
+    "nba_api>=1.5",
+    "requests>=2.32",
+    "pydantic>=2.8",
+    "scikit-learn>=1.5",
+    "lightgbm>=4.5",
+    "xgboost>=2.1",
+    "shap>=0.46",
+    "typer>=0.12",
+    "joblib>=1.4",
+    "tabulate>=0.9",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3",
+    "pytest-cov>=5.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/larissa9005-code/nba-previsao-temporada-regular"
+Repository = "https://github.com/larissa9005-code/nba-previsao-temporada-regular"
+Issues = "https://github.com/larissa9005-code/nba-previsao-temporada-regular/issues"
+
+[project.scripts]
+nba-previsao = "nba_previsao.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v"

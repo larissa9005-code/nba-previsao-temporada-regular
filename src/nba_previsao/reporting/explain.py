@@ -16,9 +16,11 @@ from nba_previsao.schemas import FeatureContribution
 
 
 def _feature_to_concept(feature_name: str) -> str:
-    """Agrupa variaveis tecnicas em 7 conceitos intuitivos de basquete."""
+    """Agrupa variaveis tecnicas em 8 conceitos intuitivos de basquete."""
     if feature_name in PLAYER_FEATURES_V2:
         return "players"
+    if "close_wins" in feature_name:
+        return "clutch"
     if "elo" in feature_name:
         return "elo"
     if any(k in feature_name for k in ("rest_days", "b2b", "games_last_7d", "3in4", "road_trip")):
@@ -34,6 +36,7 @@ def _feature_to_concept(feature_name: str) -> str:
 
 _CONCEPT_LABELS: dict[str, str] = {
     "players": "Elenco, Jogadores e Desfalques (v2)",
+    "clutch": "Estabilidade da Sequência (Vitórias Apertadas ≤ 5 pts)",
     "elo": "Rating Elo (Força Relativa)",
     "efficiency": "Eficiência / Net Rating",
     "four_factors": "Four Factors (Arremesso, Erros, Rebotes, LL)",
@@ -107,6 +110,16 @@ def _describe_concept(concept: str, row: pd.Series) -> str:
             f"Força Top-8 disp. (GmSc): {home} {h_av} vs. {away} {a_av} | "
             f"Impacto ausente: {home} {_fmt(h_mp * 100 if pd.notna(h_mp) else np.nan, '.0f')}%{h_star} vs. "
             f"{away} {_fmt(a_mp * 100 if pd.notna(a_mp) else np.nan, '.0f')}%{a_star}"
+        )
+
+    if concept == "clutch":
+        h5 = int(round(float(row.get("home_close_wins_5", 0) or 0)))
+        a5 = int(round(float(row.get("away_close_wins_5", 0) or 0)))
+        h10 = int(round(float(row.get("home_close_wins_10", 0) or 0)))
+        a10 = int(round(float(row.get("away_close_wins_10", 0) or 0)))
+        return (
+            f"Vitórias apertadas (≤5 pts): {home} {h5}/5j ({h10}/10j) vs. "
+            f"{away} {a5}/5j ({a10}/10j)"
         )
 
     if concept == "elo":

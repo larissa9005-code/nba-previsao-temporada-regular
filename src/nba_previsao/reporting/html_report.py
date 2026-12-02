@@ -207,6 +207,7 @@ tbody tr:hover { background: #f8fafc; }
 .badge-unanimous { background: var(--indigo-bg); color: var(--indigo); }
 .badge-majority { background: #f1f5f9; color: #475569; }
 .badge-v2 { background: #dbeafe; color: #1e40af; }
+.badge-v22 { background: #ede9fe; color: #5b21b6; }
 .badge-v1 { background: #f1f5f9; color: #475569; }
 .prob-bar-wrap {
   display: flex;
@@ -367,6 +368,13 @@ def render_round_html(round_preds: RoundPredictions) -> str:
     ece_val = bt.get("ece", 0.0)
     generated_at = datetime.now().strftime("%d/%m/%Y %H:%M")
 
+    n_hold_meta = int(round(meta.backtest_metrics.get("n_games", 0)))
+    n_hold_note = (
+        f"{n_hold_meta:,} jogos fora da amostra".replace(",", ".")
+        if n_hold_meta > 0
+        else "Holdout temporal fora da amostra"
+    )
+
     parts: list[str] = [
         '<div class="hero">',
         f"  <h1>🏀 Previsões NBA — Rodada de {_esc(date_br)}</h1>",
@@ -376,7 +384,7 @@ def render_round_html(round_preds: RoundPredictions) -> str:
         "</div>",
         '<div class="kpi-grid">',
         f'  <div class="kpi-card"><div class="kpi-label">Jogos na Rodada</div><div class="kpi-value">{len(round_preds.items)}</div><div class="kpi-note">Temporada Regular</div></div>',
-        f'  <div class="kpi-card"><div class="kpi-label">Acurácia (Holdout)</div><div class="kpi-value">{acc_pct:.2f}%</div><div class="kpi-note">1.526 jogos fora da amostra</div></div>',
+        f'  <div class="kpi-card"><div class="kpi-label">Acurácia (Holdout)</div><div class="kpi-value">{acc_pct:.2f}%</div><div class="kpi-note">{_esc(n_hold_note)}</div></div>',
         f'  <div class="kpi-card"><div class="kpi-label">Log-Loss (Holdout)</div><div class="kpi-value">{ll_val:.4f}</div><div class="kpi-note">Quanto menor, melhor</div></div>',
         f'  <div class="kpi-card"><div class="kpi-label">Calibração (ECE)</div><div class="kpi-value">{ece_val:.4f}</div><div class="kpi-note">Erro médio de probabilidade</div></div>',
         "</div>",
@@ -508,6 +516,7 @@ def render_round_html(round_preds: RoundPredictions) -> str:
             "    <li><strong>Confiança Baixa (50% – 57,9%):</strong> jogo equilibrado (próximo de moeda); atenção redobrada antes de assumir favoritismo.</li>",
             "    <li><strong>Consenso das Famílias:</strong> mostra quantas das 3 famílias distintas (<code>LogReg</code>, <code>RandomForest</code> e <code>SVM_RBF</code>) apontam o mesmo vencedor.</li>",
             "    <li><strong>Lesões (v2):</strong> aplica Valor Esperado sobre o Injury Report (<code>Out=0%</code>, <code>Doubtful=20%</code>, <code>Questionable/Day-To-Day=50%</code>, <code>Probable=85%</code>). Quanto mais perto do jogo você rodar <code>atualizar</code> + <code>prever</code>, mais exatas ficam as escalações!</li>",
+            "    <li><strong>Estabilidade da Sequência (v2.2):</strong> contabiliza vitórias apertadas (<code>&le; 5</code> pontos) nos últimos 5 e 10 jogos para capturar regressão à média em sequências frágeis diretamente no cálculo da probabilidade.</li>",
             "  </ul>",
             "</div>",
         ]
@@ -560,6 +569,9 @@ def save_evaluation_html(
             f'<div class="kpi-note">v1: {v1_ref.holdout_metrics.log_loss:.4f} → v2: {hm.log_loss:.4f}</div></div>'
         )
 
+    n_global_fmt = f"{gm.n_games:,}".replace(",", ".")
+    n_holdout_fmt = f"{hm.n_games:,}".replace(",", ".")
+
     parts: list[str] = [
         '<div class="hero">',
         f"  <h1>📊 Relatório de Avaliação, Tuning e Ensemble — NBA Previsão ({_esc(version)})</h1>",
@@ -569,7 +581,7 @@ def save_evaluation_html(
         f'  <div class="kpi-card"><div class="kpi-label">Acurácia Holdout</div><div class="kpi-value">{hm.accuracy * 100:.2f}%</div><div class="kpi-note">{acc_gain_p2:+.2f} pp vs. Projeto 2</div></div>',
         f'  <div class="kpi-card"><div class="kpi-label">Log-Loss Holdout</div><div class="kpi-value">{hm.log_loss:.4f}</div><div class="kpi-note">{ll_gain_p2:+.4f} vs. Projeto 2</div></div>',
         f'  <div class="kpi-card"><div class="kpi-label">ROC-AUC Holdout</div><div class="kpi-value">{hm.roc_auc:.4f}</div><div class="kpi-note">Brier: {hm.brier_score:.4f} | ECE: {hm.ece:.4f}</div></div>',
-        f'  <div class="kpi-card"><div class="kpi-label">4 Temporadas (3.986j)</div><div class="kpi-value">{gm.accuracy * 100:.2f}%</div><div class="kpi-note">Log-Loss Global: {gm.log_loss:.4f}</div></div>',
+        f'  <div class="kpi-card"><div class="kpi-label">4 Temporadas ({n_global_fmt}j)</div><div class="kpi-value">{gm.accuracy * 100:.2f}%</div><div class="kpi-note">Log-Loss Global: {gm.log_loss:.4f}</div></div>',
         kpi_extra,
         "</div>",
     ]
@@ -638,7 +650,7 @@ def save_evaluation_html(
         [
             '<div class="section">',
             "  <h2>2. Comparativo Completo: Baselines × 5 Famílias (Default vs. Tunado) × Ensemble</h2>",
-            "  <p style='color:var(--muted);font-size:0.88rem'>Ordenado pelo <strong>Log-Loss no Holdout Temporal Intocado (2025-26 + 2026-27 = 1.526 jogos)</strong>, que o tuning nunca viu.</p>",
+            f"  <p style='color:var(--muted);font-size:0.88rem'>Ordenado pelo <strong>Log-Loss no Holdout Temporal Intocado (2025-26 + 2026-27 = {n_holdout_fmt} jogos)</strong>, que o tuning nunca viu.</p>",
             '  <div class="table-wrap">',
             "    <table>",
             "      <thead><tr>"
@@ -741,7 +753,12 @@ def save_evaluation_html(
 
         bar_pct = (abs_v / max_imp) * 100.0 if max_imp > 0 else 0.0
         bar_color = "#1d4ed8" if coef_v >= 0 else "#ea580c"
-        grp_badge = "badge-v2" if "(v2)" in group_txt else "badge-v1"
+        if "(v2.2)" in group_txt:
+            grp_badge = "badge-v22"
+        elif "(v2)" in group_txt:
+            grp_badge = "badge-v2"
+        else:
+            grp_badge = "badge-v1"
         imp_trs.append(
             "<tr>"
             f"<td><code>{_esc(var_name)}</code></td>"

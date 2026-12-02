@@ -64,6 +64,7 @@ Para capturar **fase recente** vs. **qualidade estável**, aplicamos sobre a sé
 - **Janela curta (`EWMA span=5`):** `net_rtg_ewm5`, `off_rtg_ewm5`, `def_rtg_ewm5`, `efg_ewm5`, `pts_margin_ewm5`, `win_rate_ewm5`.
 - **Janela média (`EWMA span=15`):** `net_rtg_ewm15`, `off_rtg_ewm15`, `def_rtg_ewm15`, `pace_ewm15`, todos os 4 Fatores ofensivos e defensivos (`efg`, `opp_efg`, `tov_pct`, `opp_tov_pct`, `orb_pct`, `opp_orb_pct`, `ftr`, `opp_ftr`) e `win_rate_ewm15`.
 - **Acumulado da temporada (`expanding`):** `season_win_pct`, `season_net_rtg`, `season_games_played`.
+- **Estabilidade da Sequência / *Clutch Luck* (`v2.2` — ver [07-sequencia-fragil.md](07-sequencia-fragil.md)):** `close_wins_5` e `close_wins_10` (contagem pré-jogo de vitórias por $\le 5$ pontos nos últimos 5 e 10 jogos da temporada, mais os diferenciais `diff_close_wins_5` e `diff_close_wins_10`).
 - **Desempenho por mando (Casa / Fora — últimos 10 jogos no mesmo mando):**
   - `home_venue_win_rate_10`, `home_venue_net_rtg_10`
   - `away_venue_win_rate_10`, `away_venue_net_rtg_10`

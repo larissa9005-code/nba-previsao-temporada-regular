@@ -26,6 +26,7 @@ from xgboost import XGBClassifier
 
 from nba_previsao.config import Settings, settings
 from nba_previsao.features.builder import (
+    CLUTCH_FEATURES_V22,
     FEATURE_COLUMNS_V1,
     FEATURE_COLUMNS_V2,
     run_feature_pipeline,
@@ -406,7 +407,7 @@ def _write_evaluation_report(
         f"# 📊 Relatório de Avaliação, Tuning e Ensemble — NBA Previsão ({version})",
         "",
         f"**Gerado em:** {datetime.now().strftime('%d/%m/%Y %H:%M')}  ",
-        f"**Versão de features:** `{version}` ({'72 features: equipe + 18 jogadores/lesões' if version == 'v2' else '54 features de equipe/calendário'})  ",
+        f"**Versão de features:** `{version}` ({'78 features: 54 equipe + 6 sequência frágil + 18 jogadores/lesões' if version == 'v2' else '54 features de equipe/calendário'})  ",
         f"**Base de jogos encerrados:** {n_completed_games} partidas regulares (até `{last_game_date}`)  ",
         f"**Modelo Ativo Promovido:** **`{champion_name}`**",
         "",
@@ -820,7 +821,13 @@ def run_training_pipeline(
             {
                 "Variavel": features,
                 "Grupo": [
-                    "Jogadores / Lesões (v2)" if f in PLAYER_FEATURES_V2 else "Equipe / Calendário (v1)"
+                    "Jogadores / Lesões (v2)"
+                    if f in PLAYER_FEATURES_V2
+                    else (
+                        "Sequência Frágil (v2.2)"
+                        if f in CLUTCH_FEATURES_V22
+                        else "Equipe / Calendário (v1)"
+                    )
                     for f in features
                 ],
                 "Coeficiente (Z-Score)": np.round(coefs, 4),

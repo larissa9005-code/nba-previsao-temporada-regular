@@ -4,14 +4,14 @@
 ![CI](https://github.com/larissa9005-code/nba-previsao-temporada-regular/actions/workflows/ci.yml/badge.svg)
 ![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
 ![Methodology: SDD](https://img.shields.io/badge/Metodologia-SDD-4338CA)
-![Holdout Accuracy](https://img.shields.io/badge/Holdout_Acur%C3%A1cia-69.20%25-059669)
-![Log-Loss](https://img.shields.io/badge/Log--Loss-0.5861-1D4ED8)
-![Calibration ECE](https://img.shields.io/badge/ECE-0.0168-0284C7)
+![Holdout Accuracy](https://img.shields.io/badge/Holdout_Acur%C3%A1cia-69.18%25-059669)
+![Log-Loss](https://img.shields.io/badge/Log--Loss-0.5874-1D4ED8)
+![Calibration ECE](https://img.shields.io/badge/ECE-0.0178-0284C7)
 
 Sistema modular em Python, desenvolvido do zero sob a metodologia **SDD (*Spec-Driven Development*)**, para prever vencedores e **probabilidades calibradas** de partidas da Temporada Regular da NBA — combinando:
 
 - **Força relativa e eficiência:** Rating Elo dinâmico (com margem de vitória e regressão sazonal), Eficiência por 100 posses (`ORtg`, `DRtg`, `Net Rating`, `Pace`) e os **Four Factors** de Dean Oliver;
-- **Contexto físico e logístico:** *back-to-back*, dias de descanso, densidade de jogos (3-em-4 noites / últimos 7 dias) e sequência fora de casa (*road trips*);
+- **Contexto físico, logístico e estabilidade da sequência (`v2.2`):** *back-to-back*, dias de descanso, densidade de jogos (3-em-4 noites / últimos 7 dias), *road trips* e contagem pré-jogo de **vitórias apertadas ($\le 5$ pts)** em 5 e 10 jogos para capturar regressão à média em sequências frágeis (*clutch luck*);
 - **Jogadores e Lesões em tempo real:** índice **Game Score (John Hollinger)**, reconstrução histórica de desfalques sem *data leakage*, histórico dos jogadores disponíveis contra o adversário (*Empirical Bayes Shrinkage*) e **Valor Esperado** aplicado ao *Injury Report* diário da ESPN;
 - **Ensemble calibrado e explicável:** combinação de **3 famílias distintas** (`50% LogReg + 25% RandomForest + 25% SVM_RBF`) com **Temperature Scaling**, explicabilidade por partida (**TreeSHAP + Linear**) e geração de **relatórios visuais autônomos em HTML** que abrem direto no navegador.
 
@@ -19,28 +19,30 @@ Sistema modular em Python, desenvolvido do zero sob a metodologia **SDD (*Spec-D
 
 ## 📊 Resultados (Validação Cronológica *Walk-Forward* — Zero *Data Leakage*)
 
-Todos os experimentos foram avaliados em ordem estritamente cronológica (**4 temporadas completas/parciais = 3.986 jogos fora da amostra**), reservando **`2025-26` + `2026-27` (1.526 jogos)** como **Holdout Temporal Intocado** que nunca foi visto durante o *tuning* de hiperparâmetros:
+Todos os experimentos foram avaliados em ordem estritamente cronológica (**4 temporadas completas/parciais = 4.001 jogos fora da amostra** até `01/12/2026`), reservando **`2025-26` + `2026-27` (1.541 jogos)** como **Holdout Temporal Intocado** que nunca foi visto durante o *tuning* de hiperparâmetros:
 
-| Versão | Variáveis | Acurácia (Holdout) | Log-Loss (Holdout) | Brier Score | ROC-AUC | ECE *(Calibração)* | 4 Temporadas *(3.986 jogos)* |
+| Versão | Variáveis | Acurácia (Holdout) | Log-Loss (Holdout) | Brier Score | ROC-AUC | ECE *(Calibração)* | 4 Temporadas *(4.001 jogos)* |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Baseline Histórico (Projeto 2)** | 4 features | 64,22% | 0,6308 | 0,2202 | 0,6930 | 0,0275 | `63,70%` / LL `0,6383` |
-| **Baseline Elo Puro** | Analítico | 67,76% | 0,6042 | 0,2082 | 0,7326 | 0,0383 | `66,53%` / LL `0,6102` |
-| **v1 (`Ensemble_3Fam_Puro`)** | 54 features (equipe + Elo + fadiga) | 68,22% | 0,6017 | 0,2072 | 0,7325 | 0,0264 | `66,98%` / LL `0,6057` |
-| **v2 (`Ensemble_3Fam_Puro`)** | 72 features (+18 jogadores/lesões) | 68,74% | 0,5875 | 0,2014 | 0,7486 | 0,0219 | `67,64%` / LL `0,5942` |
-| **v2.1 (`Ensemble_3Fam_Temp`) 🏆** | **72 features + `50/25/25` + Temp. Scaling** | **69,20%** | **0,5861** | **0,2009** | **0,7493** | **0,0168** | **`68,21%` / LL `0,5942`** |
+| **Baseline Histórico (Projeto 2)** | 4 features | 64,11% | 0,6324 | 0,2209 | 0,6901 | 0,0251 | `63,66%` / LL `0,6388` |
+| **Baseline Elo Puro** | Analítico | 67,62% | 0,6062 | 0,2091 | 0,7304 | 0,0383 | `66,48%` / LL `0,6109` |
+| **v1 (`Ensemble_3Fam_Puro`)** | 54 features (equipe + Elo + fadiga) | 68,07% | 0,6034 | 0,2079 | 0,7305 | 0,0256 | `66,93%` / LL `0,6063` |
+| **v2.2 (`Ensemble_3Fam_Puro`)** | 78 features (+6 sequência frágil +18 jogadores) | 69,18% | 0,5890 | 0,2017 | 0,7486 | 0,0236 | `68,26%` / LL `0,5946` |
+| **v2.2 (`Ensemble_3Fam_Temp`) 🏆** | **78 features + `50/25/25` + Temp. Scaling** | **69,18%** | **0,5874** | **0,2013** | **0,7485** | **0,0178** | **`68,26%` / LL `0,5940`** |
 
-### Qualidade da Calibração no Holdout (1.526 jogos)
+*(No teste A/B controlado entre `v2.1` [72 features] e `v2.2` [78 features], o Bootstrap pareado de 5.000 reamostragens apontou **95,2% de probabilidade** de redução real de Log-Loss, cortando em ~40% o viés de superconfiança sobre favoritos com sequências frágeis — e `diff_close_wins_10` entrou direto no Top 12 de variáveis mais importantes do modelo.)*
+
+### Qualidade da Calibração no Holdout (1.541 jogos)
 Se o modelo prevê `~20%` ou `~85%`, a taxa real de vitórias acompanha de perto:
 
 | Faixa Prob. Casa | Jogos | Prob. Média Prevista | Taxa Real Casa | Diferença |
 | :--- | :---: | :---: | :---: | :---: |
-| `< 30%` | 235 | 20,2% | 19,1% | `-1,0 pp` |
-| `30% – 40%` | 151 | 35,3% | 31,1% | `-4,2 pp` |
-| `40% – 50%` | 192 | 45,0% | 44,8% | `-0,2 pp` |
-| `50% – 60%` | 204 | 55,1% | 54,9% | `-0,2 pp` |
-| `60% – 70%` | 271 | 64,9% | 63,1% | `-1,8 pp` |
-| `70% – 80%` | 259 | 75,0% | 73,4% | `-1,6 pp` |
-| `>= 80%` | 214 | 84,6% | 85,5% | `+0,9 pp` |
+| `< 30%` | 242 | 20,4% | 19,4% | `-1,0 pp` |
+| `30% – 40%` | 146 | 35,4% | 30,8% | `-4,5 pp` |
+| `40% – 50%` | 200 | 45,1% | 45,0% | `-0,1 pp` |
+| `50% – 60%` | 211 | 55,3% | 55,9% | `+0,6 pp` |
+| `60% – 70%` | 265 | 64,8% | 63,0% | `-1,8 pp` |
+| `70% – 80%` | 267 | 75,0% | 72,3% | `-2,7 pp` |
+| `>= 80%` | 210 | 84,7% | 86,7% | `+2,0 pp` |
 
 ---
 
@@ -114,7 +116,7 @@ O projeto segue o padrão de camadas **Medallion (Bronze → Silver → Gold)** 
 flowchart LR
     A["nba_api (Jogos + Jogadores)<br/>ESPN API (Injury Report)"] --> B["Camada Bronze<br/>data/raw/*.parquet<br/>(Cache incremental)"]
     B --> C["Camada Silver<br/>data/processed/<br/>(1 linha = 1 jogo regular)"]
-    C --> D["Camada Gold<br/>data/features/<br/>(72 features pré-jogo)"]
+    C --> D["Camada Gold<br/>data/features/<br/>(78 features pré-jogo)"]
     D --> E["Treino Walk-Forward<br/>50% LogReg + 25% RF + 25% SVM<br/>+ Temperature Scaling"]
     E --> F["models/active_model/<br/>+ avaliacao_v2.html"]
     D --> G["Inferência Diária<br/>TreeSHAP + Injury Report"]
@@ -130,16 +132,16 @@ nba-previsao/
 │   ├── 00-constituicao.md         # Princípios permanentes do projeto
 │   ├── 01-spec-produto.md         # Escopo v1/v2 e guia de Probabilidade e Estatística
 │   ├── 02-arquitetura.md          # Arquitetura Medallion, contratos e famílias de modelos
-│   └── modules/                   # Specs detalhadas de cada módulo (00 a 06)
+│   └── modules/                   # Specs detalhadas de cada módulo (00 a 07)
 ├── src/nba_previsao/
 │   ├── cli.py                     # Interface de linha de comando (Typer)
 │   ├── config.py                  # Configurações centrais (Pydantic)
 │   ├── schemas.py                 # Contratos de dados e validações de integridade
 │   ├── ingest/                    # Coleta incremental: jogos, agenda, jogadores e lesões
-│   ├── features/                  # Elo, Four Factors, EWMA, fadiga, H2H e Game Score/lesões
+│   ├── features/                  # Elo, Four Factors, EWMA, fadiga, sequência frágil, H2H e Game Score
 │   ├── modeling/                  # Walk-Forward, baselines, tuning, Temperature Scaling
 │   └── reporting/                 # Inferência, explicabilidade (TreeSHAP) e relatórios HTML
-├── tests/                         # 31 testes automatizados (incluindo prova anti-leakage)
+├── tests/                         # 32 testes automatizados (incluindo prova anti-leakage)
 ├── .github/workflows/ci.yml       # Integração contínua (pytest em Python 3.12 e 3.13)
 ├── pyproject.toml
 ├── LICENSE
@@ -162,10 +164,10 @@ Um dos erros mais comuns em modelos esportivos é deixar informações do futuro
 ## 🧪 Rodar os Testes Automatizados
 
 ```bash
-pytest
+python -m pytest
 ```
 
-A suíte executa **31 testes** cobrindo contratos de dados, pareamento de quadra neutra, conservação de pontos do Rating Elo, cálculo manual dos Four Factors, fadiga/calendário, Game Score, reconstrução de desfalques, calibração por Temperatura, geração de relatórios HTML e provas de zero *data leakage*.
+A suíte executa **32 testes** cobrindo contratos de dados, pareamento de quadra neutra, conservação de pontos do Rating Elo, cálculo manual dos Four Factors, fadiga/calendário, vitórias apertadas (`<= 5` pts), Game Score, reconstrução de desfalques, calibração por Temperatura, geração de relatórios HTML e provas de zero *data leakage*.
 
 ---
 
@@ -183,6 +185,7 @@ Toda a documentação foi escrita em português didático para servir também co
 - [Módulo 4 — Explicabilidade (TreeSHAP) e Relatórios HTML](docs/modules/04-relatorio-diario.md)
 - [Módulo 5 — Jogadores (Game Score), Rotação e Injury Report (v2)](docs/modules/05-jogadores-e-lesoes.md)
 - [Estudo de Ablação v3 — SoS e Qualidade do Banco (Decisão por Parcimônia)](docs/modules/06-v3-sos-e-banco.md)
+- [Módulo 7 — Sequência Frágil e Regressão à Média no *Clutch* (v2.2)](docs/modules/07-sequencia-fragil.md)
 
 ---
 

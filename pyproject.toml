@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nba-previsao"
-version = "2.1.0"
+version = "2.2.0"
 description = "Sistema modular em Python (SDD) para previsao probabilistica calibrada de jogos da NBA com Elo, Four Factors, fadiga, Game Score e Injury Report."
 readme = "README.md"
 license = { text = "MIT" }

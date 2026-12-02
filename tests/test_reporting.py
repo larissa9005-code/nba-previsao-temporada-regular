@@ -16,6 +16,7 @@ from sklearn.preprocessing import StandardScaler
 from nba_previsao.config import Settings
 from nba_previsao.features.builder import FEATURE_COLUMNS_V1, build_feature_table_v1
 from nba_previsao.modeling.calibration import CalibratedEnsembleModel
+from nba_previsao.reporting.explain import _describe_concept, _feature_to_concept
 from nba_previsao.reporting.html_report import save_round_html
 from nba_previsao.reporting.markdown_report import save_round_markdown
 from nba_previsao.reporting.predict import (
@@ -36,6 +37,24 @@ def test_confidence_and_consensus_helpers() -> None:
     assert compute_family_consensus({"LR": 0.7, "RF": 0.6, "XGB": 0.8}) == "Unânime (3/3 Casa)"
     assert compute_family_consensus({"LR": 0.3, "RF": 0.4, "XGB": 0.2}) == "Unânime (3/3 Visitante)"
     assert compute_family_consensus({"LR": 0.6, "RF": 0.4, "XGB": 0.7}) == "Maioria (2/3 Casa)"
+
+    assert _feature_to_concept("diff_close_wins_5") == "clutch"
+    assert _feature_to_concept("home_close_wins_10") == "clutch"
+    clutch_desc = _describe_concept(
+        "clutch",
+        pd.Series(
+            {
+                "home_team_abbr": "BOS",
+                "away_team_abbr": "LAL",
+                "home_close_wins_5": 2.0,
+                "home_close_wins_10": 3.0,
+                "away_close_wins_5": 0.0,
+                "away_close_wins_10": 1.0,
+            }
+        ),
+    )
+    assert "BOS 2/5j (3/10j)" in clutch_desc
+    assert "LAL 0/5j (1/10j)" in clutch_desc
 
 
 def test_end_to_end_predict_explain_and_markdown_report(tmp_path) -> None:

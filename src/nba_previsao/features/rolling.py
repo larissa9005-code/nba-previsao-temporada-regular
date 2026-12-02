@@ -70,6 +70,19 @@ def _pregame_rolling_mean(
     return post.shift(1).ffill()
 
 
+def _pregame_rolling_sum(
+    series: pd.Series,
+    completed: pd.Series,
+    window: int,
+) -> pd.Series:
+    """Soma movel simples estritamente pre-jogo sobre jogos encerrados."""
+    post = pd.Series(np.nan, index=series.index, dtype=float)
+    valid = series.loc[completed]
+    if not valid.empty:
+        post.loc[completed] = valid.rolling(window=window, min_periods=1).sum()
+    return post.shift(1).ffill().fillna(0.0)
+
+
 def compute_rolling_team_features(long_df: pd.DataFrame) -> pd.DataFrame:
     """Adiciona features pre-jogo de forma curta, media, sazonal e mando."""
     df = long_df.sort_values(["team_id", "game_date", "game_id"]).reset_index(drop=True)
@@ -84,6 +97,8 @@ def compute_rolling_team_features(long_df: pd.DataFrame) -> pd.DataFrame:
     season_feature_cols["season_win_pct"] = pd.Series(np.nan, index=df.index, dtype=float)
     season_feature_cols["season_net_rtg"] = pd.Series(np.nan, index=df.index, dtype=float)
     season_feature_cols["season_games_played"] = pd.Series(0.0, index=df.index, dtype=float)
+    season_feature_cols["close_wins_5"] = pd.Series(0.0, index=df.index, dtype=float)
+    season_feature_cols["close_wins_10"] = pd.Series(0.0, index=df.index, dtype=float)
 
     for _, grp in df.groupby(["team_id", "season"], sort=False):
         idx = grp.index
@@ -102,6 +117,14 @@ def compute_rolling_team_features(long_df: pd.DataFrame) -> pd.DataFrame:
         # Numero de jogos ja concluidos na temporada ANTES deste jogo
         season_feature_cols["season_games_played"].loc[idx] = (
             comp.astype(float).cumsum().shift(1).fillna(0.0)
+        )
+        # Vitorias apertadas (diferenca <= 5 pts): sinal de sequencia fragil / clutch luck (v2.2)
+        is_close_win = ((grp["win"] == 1.0) & (grp["pts_margin"] <= 5.0)).astype(float)
+        season_feature_cols["close_wins_5"].loc[idx] = _pregame_rolling_sum(
+            is_close_win, comp, window=5
+        )
+        season_feature_cols["close_wins_10"].loc[idx] = _pregame_rolling_sum(
+            is_close_win, comp, window=10
         )
 
     for name, series in season_feature_cols.items():

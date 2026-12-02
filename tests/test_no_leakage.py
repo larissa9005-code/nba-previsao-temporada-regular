@@ -19,9 +19,11 @@ import pandas as pd
 
 from nba_previsao.features.builder import (
     BASELINE_P2_FEATURES,
+    CLUTCH_FEATURES_V22,
     FEATURE_COLUMNS_V1,
     build_feature_table_v1,
 )
+from nba_previsao.features.rolling import compute_rolling_team_features
 
 
 def _build_synthetic_league() -> pd.DataFrame:
@@ -153,7 +155,9 @@ def test_zero_data_leakage_under_future_tampering() -> None:
     gold_sabotaged = build_feature_table_v1(sabotaged_silver)
 
     # Compara todas as features para todos os jogos com game_date <= cutoff_date
-    feature_cols = list(dict.fromkeys((*FEATURE_COLUMNS_V1, *BASELINE_P2_FEATURES)))
+    feature_cols = list(
+        dict.fromkeys((*FEATURE_COLUMNS_V1, *CLUTCH_FEATURES_V22, *BASELINE_P2_FEATURES))
+    )
     past_clean = gold_clean.loc[gold_clean["game_date"] <= cutoff_date, feature_cols].reset_index(
         drop=True
     )
@@ -172,5 +176,79 @@ def test_future_games_receive_valid_pregame_features() -> None:
     assert len(future) == 2
     assert future["target_home_win"].isna().all()
     # Features essenciais pre-jogo devem estar preenchidas para os jogos futuros!
-    for col in ("home_elo_pre", "away_elo_pre", "diff_elo_pre", "home_net_rtg_ewm15", "home_rest_days"):
+    for col in (
+        "home_elo_pre",
+        "away_elo_pre",
+        "diff_elo_pre",
+        "home_net_rtg_ewm15",
+        "home_rest_days",
+        "home_close_wins_5",
+        "home_close_wins_10",
+        "diff_close_wins_5",
+    ):
         assert future[col].notna().all(), f"Coluna `{col}` ficou nula em jogo futuro!"
+
+
+def test_close_wins_exact_rolling_counts_and_season_reset() -> None:
+    """Valida contagem exata de vitorias apertadas (<= 5 pts), janela 5 vs 10, reset e futuro."""
+    # Sequencia de margens na temporada 2025-26:
+    # g0: +3 (close win = 1)
+    # g1: +5 (close win = 1 — limite inclusivo <= 5)
+    # g2: +6 (NAO e close win)
+    # g3: -2 (derrota -> NAO e close win)
+    # g4: +1 (close win = 1)
+    # g5: +10 (NAO e close win) -> apos g5, g0 sai da janela de 5 mas fica na de 10!
+    # g6: futuro (is_completed=False) -> herda estado apos g5
+    # g7: futuro (is_completed=False) -> herda o mesmo estado
+    # Temporada 2026-27:
+    # g8: +2 (primeiro jogo da nova temporada -> pre-jogo deve resetar para 0.0!)
+    # g9: +4 (pre-jogo deve enxergar 1.0)
+    records = [
+        ("2025-26", "00201", "2025-10-20", True, 1.0, 3.0),
+        ("2025-26", "00202", "2025-10-22", True, 1.0, 5.0),
+        ("2025-26", "00203", "2025-10-24", True, 1.0, 6.0),
+        ("2025-26", "00204", "2025-10-26", True, 0.0, -2.0),
+        ("2025-26", "00205", "2025-10-28", True, 1.0, 1.0),
+        ("2025-26", "00206", "2025-10-30", True, 1.0, 10.0),
+        ("2025-26", "00207", "2025-11-01", False, np.nan, np.nan),
+        ("2025-26", "00208", "2025-11-03", False, np.nan, np.nan),
+        ("2026-27", "00209", "2026-10-20", True, 1.0, 2.0),
+        ("2026-27", "00210", "2026-10-22", True, 1.0, 4.0),
+    ]
+    rows = []
+    for season, gid, dt, comp, win, margin in records:
+        rows.append(
+            {
+                "game_id": gid,
+                "season": season,
+                "game_date": pd.Timestamp(dt),
+                "team_id": 1,
+                "is_home": True,
+                "is_completed": comp,
+                "win": win,
+                "pts_margin": margin,
+                "net_rtg": margin if pd.notna(margin) else np.nan,
+                "off_rtg": 110.0 if comp else np.nan,
+                "def_rtg": 105.0 if comp else np.nan,
+                "pace": 98.0 if comp else np.nan,
+                "efg": 0.54 if comp else np.nan,
+                "opp_efg": 0.51 if comp else np.nan,
+                "tov_pct": 0.12 if comp else np.nan,
+                "opp_tov_pct": 0.13 if comp else np.nan,
+                "orb_pct": 0.25 if comp else np.nan,
+                "opp_orb_pct": 0.23 if comp else np.nan,
+                "ftr": 0.24 if comp else np.nan,
+                "opp_ftr": 0.22 if comp else np.nan,
+            }
+        )
+
+    rolling = compute_rolling_team_features(pd.DataFrame(rows))
+    cw5 = rolling["close_wins_5"].tolist()
+    cw10 = rolling["close_wins_10"].tolist()
+
+    # g0: 0 | g1: 1 | g2: 2 | g3: 2 | g4: 2 | g5: 3 (g0..g4)
+    # g6 (fut): 2 (g1..g5, g0 saiu da janela 5) | g7 (fut): 2
+    # g8 (nova temp): 0 | g9: 1
+    assert cw5 == [0.0, 1.0, 2.0, 2.0, 2.0, 3.0, 2.0, 2.0, 0.0, 1.0]
+    # Na janela de 10, g0 continua contando em g6 e g7 (total = 3), mas reseta em g8!
+    assert cw10 == [0.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0, 0.0, 1.0]

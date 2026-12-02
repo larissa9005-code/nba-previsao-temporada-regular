@@ -101,8 +101,22 @@ FEATURE_COLUMNS_V1: tuple[str, ...] = (
     "ctx_season_progress",
 )
 
-# Conjunto oficial de features da v2 (v1 + 18 features de jogadores/lesoes)
-FEATURE_COLUMNS_V2: tuple[str, ...] = (*FEATURE_COLUMNS_V1, *PLAYER_FEATURES_V2)
+# Bloco v2.2: estabilidade da sequencia / vitorias apertadas (<= 5 pts)
+CLUTCH_FEATURES_V22: tuple[str, ...] = (
+    "home_close_wins_5",
+    "away_close_wins_5",
+    "diff_close_wins_5",
+    "home_close_wins_10",
+    "away_close_wins_10",
+    "diff_close_wins_10",
+)
+
+# Conjunto oficial de features da v2.2 (54 v1 + 6 sequencia fragil + 18 jogadores/lesoes = 78)
+FEATURE_COLUMNS_V2: tuple[str, ...] = (
+    *FEATURE_COLUMNS_V1,
+    *CLUTCH_FEATURES_V22,
+    *PLAYER_FEATURES_V2,
+)
 
 
 def build_feature_table_v1(silver_df: pd.DataFrame) -> pd.DataFrame:
@@ -188,6 +202,8 @@ def build_feature_table_v1(silver_df: pd.DataFrame) -> pd.DataFrame:
         "venue_net_rtg_10",
         "rest_days",
         "games_last_7d",
+        "close_wins_5",
+        "close_wins_10",
     ]
     for metric in diff_pairs:
         gold[f"diff_{metric}"] = gold[f"home_{metric}"] - gold[f"away_{metric}"]
@@ -205,7 +221,9 @@ def build_feature_table_v1(silver_df: pd.DataFrame) -> pd.DataFrame:
     gold["p2_media_saldo_pontos_5"] = gold["home_p2_pts_margin_5"] - gold["away_p2_pts_margin_5"]
 
     ordered_cols = list(
-        dict.fromkeys((*METADATA_COLUMNS, *FEATURE_COLUMNS_V1, *BASELINE_P2_FEATURES))
+        dict.fromkeys(
+            (*METADATA_COLUMNS, *FEATURE_COLUMNS_V1, *CLUTCH_FEATURES_V22, *BASELINE_P2_FEATURES)
+        )
     )
     return (
         gold.loc[:, ordered_cols]
